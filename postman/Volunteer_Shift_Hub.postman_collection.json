@@ -1,0 +1,708 @@
+{
+  "info": {
+    "_postman_id": "e4f2c9a0-3d8b-4f12-9a61-2b7c8d9e0f12",
+    "name": "Volunteer Shift Hub - Lab 02",
+    "description": "Verification collection covering OrganizerProfile and VolunteerShift CRUD, PUT vs PATCH, mixed-case tag search, owner lookups, 400/404/409 error cases, and post-restart persistence.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "profile1Id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "profile2Id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "shift1Id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Organizer Profiles",
+      "item": [
+        {
+          "name": "GET List Profiles (Initial)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Response is an array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "POST Create Profile 1 (River Cleanup Collective)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns DTO fields and generated ID', function () {",
+                  "  pm.expect(json.id).to.be.a('number');",
+                  "  pm.expect(json.organizationName).to.eql('River Cleanup Collective');",
+                  "  pm.expect(json.email).to.eql('river-team@example.test');",
+                  "  pm.expect(json.causes).to.include('environment');",
+                  "});",
+                  "pm.collectionVariables.set('profile1Id', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"River Cleanup Collective\",\n  \"email\": \"river-team@example.test\",\n  \"mission\": \"Organizes riverside cleanups\",\n  \"causes\": [\"environment\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "POST Create Profile 2 (Harbor Watch Volunteers)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('profile2Id', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"Harbor Watch Volunteers\",\n  \"email\": \"harbor-watch@example.test\",\n  \"mission\": \"Coordinates coastal education and shoreline sweeps\",\n  \"causes\": [\"waterways\", \"education\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "GET List All Profiles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Contains created profiles', function () { pm.expect(pm.response.json().length).to.be.at.least(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "GET Profile 1 by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Matches profile1Id', function () {",
+                  "  pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('profile1Id')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/{{profile1Id}}"
+          }
+        },
+        {
+          "name": "PUT Replace Profile 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Full state replaced and ID preserved', function () {",
+                  "  pm.expect(json.id).to.eql(Number(pm.collectionVariables.get('profile1Id')));",
+                  "  pm.expect(json.organizationName).to.eql('River Cleanup Hub');",
+                  "  pm.expect(json.mission).to.eql('Organizes weekend riverside cleanups');",
+                  "  pm.expect(json.causes).to.eql(['environment', 'rivers']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"River Cleanup Hub\",\n  \"email\": \"river-team@example.test\",\n  \"mission\": \"Organizes weekend riverside cleanups\",\n  \"causes\": [\"environment\", \"rivers\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles/{{profile1Id}}"
+          }
+        },
+        {
+          "name": "PATCH Profile 1 (Explicit Null Preserves Fields)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Only non-null field changed; null fields preserved', function () {",
+                  "  pm.expect(json.organizationName).to.eql('River Cleanup Collective');",
+                  "  pm.expect(json.mission).to.eql('Organizes weekend riverside cleanups');",
+                  "  pm.expect(json.causes).to.eql(['environment', 'rivers']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"River Cleanup Collective\",\n  \"mission\": null,\n  \"causes\": null\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles/{{profile1Id}}"
+          }
+        },
+        {
+          "name": "GET Search Profiles by Tag (Mixed Case: ENVIRONMENT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const ids = pm.response.json().map(p => p.id);",
+                  "pm.test('Contains profile1Id without duplicates', function () {",
+                  "  pm.expect(ids).to.include(Number(pm.collectionVariables.get('profile1Id')));",
+                  "  pm.expect(new Set(ids).size).to.eql(ids.length);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/search?tag=ENVIRONMENT"
+          }
+        },
+        {
+          "name": "GET Search Profiles by Tag (No Match -> Empty Array)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns empty array', function () { pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/search?tag=nonexistent-tag"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Volunteer Shifts",
+      "item": [
+        {
+          "name": "POST Create Shift 1 (Riverside sorting shift)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns shift DTO linked to ownerId', function () {",
+                  "  pm.expect(json.id).to.be.a('number');",
+                  "  pm.expect(json.title).to.eql('Riverside sorting shift');",
+                  "  pm.expect(json.ownerId).to.eql(Number(pm.collectionVariables.get('profile1Id')));",
+                  "  pm.expect(json.causeTags).to.include('cleanup');",
+                  "});",
+                  "pm.collectionVariables.set('shift1Id', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Riverside sorting shift\",\n  \"description\": \"Saturday 09:00 at the east entrance\",\n  \"causeTags\": [\"cleanup\"],\n  \"ownerId\": {{profile1Id}}\n}"
+            },
+            "url": "{{baseUrl}}/api/listings"
+          }
+        },
+        {
+          "name": "GET List All Listings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns array with listings', function () { pm.expect(pm.response.json().length).to.be.at.least(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings"
+          }
+        },
+        {
+          "name": "GET Listing 1 by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Matches shift1Id', function () {",
+                  "  pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('shift1Id')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/{{shift1Id}}"
+          }
+        },
+        {
+          "name": "PUT Replace Shift 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Full listing state replaced and ID preserved', function () {",
+                  "  pm.expect(json.id).to.eql(Number(pm.collectionVariables.get('shift1Id')));",
+                  "  pm.expect(json.title).to.eql('Riverside sorting shift - Morning');",
+                  "  pm.expect(json.causeTags).to.eql(['cleanup', 'sorting']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Riverside sorting shift - Morning\",\n  \"description\": \"Saturday 09:00 at the east entrance (gloves provided)\",\n  \"causeTags\": [\"cleanup\", \"sorting\"],\n  \"ownerId\": {{profile1Id}}\n}"
+            },
+            "url": "{{baseUrl}}/api/listings/{{shift1Id}}"
+          }
+        },
+        {
+          "name": "PATCH Shift 1 (Explicit Null Preserves Fields)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Updates title while preserving null fields', function () {",
+                  "  pm.expect(json.title).to.eql('Riverside sorting shift');",
+                  "  pm.expect(json.description).to.eql('Saturday 09:00 at the east entrance (gloves provided)');",
+                  "  pm.expect(json.causeTags).to.eql(['cleanup', 'sorting']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Riverside sorting shift\",\n  \"description\": null,\n  \"causeTags\": null,\n  \"ownerId\": null\n}"
+            },
+            "url": "{{baseUrl}}/api/listings/{{shift1Id}}"
+          }
+        },
+        {
+          "name": "GET Search Listings by Tag (Mixed Case: CleanUp)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const ids = pm.response.json().map(s => s.id);",
+                  "pm.test('Matches shift1Id once', function () {",
+                  "  pm.expect(ids).to.include(Number(pm.collectionVariables.get('shift1Id')));",
+                  "  pm.expect(new Set(ids).size).to.eql(ids.length);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/search?tag=CleanUp"
+          }
+        },
+        {
+          "name": "GET Search Listings by Tag (No Match -> Empty Array)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns empty array', function () { pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/search?tag=nonexistent-tag"
+          }
+        },
+        {
+          "name": "GET Listings by Existing Owner (Profile 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns listings for owner', function () {",
+                  "  pm.expect(json.length).to.be.at.least(1);",
+                  "  pm.expect(json[0].ownerId).to.eql(Number(pm.collectionVariables.get('profile1Id')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/{{profile1Id}}"
+          }
+        },
+        {
+          "name": "GET Listings by Existing Owner (Profile 2 -> Empty Array)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns empty array for existing owner with no listings', function () { pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/{{profile2Id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Error Cases & Persistence",
+      "item": [
+        {
+          "name": "POST Duplicate Email -> 409 Conflict",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"Duplicate Email Org\",\n  \"email\": \"RIVER-TEAM@example.test\",\n  \"mission\": \"Conflicting email check\",\n  \"causes\": [\"environment\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "PUT Conflicting Email on Profile 2 -> 409 Conflict",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"Harbor Watch Volunteers\",\n  \"email\": \"river-team@example.test\",\n  \"mission\": \"Conflicting email check\",\n  \"causes\": [\"waterways\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles/{{profile2Id}}"
+          }
+        },
+        {
+          "name": "POST Invalid Profile Input -> 400 Bad Request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"   \",\n  \"email\": \"not-an-email\",\n  \"mission\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "GET Search Profiles Blank Tag -> 400 Bad Request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/search?tag="
+          }
+        },
+        {
+          "name": "GET Unknown Profile -> 404 Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/999999"
+          }
+        },
+        {
+          "name": "GET Unknown Listing -> 404 Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/999999"
+          }
+        },
+        {
+          "name": "POST Listing with Unknown Owner -> 404 Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Orphan Shift\",\n  \"description\": \"Saturday 10:00\",\n  \"causeTags\": [\"cleanup\"],\n  \"ownerId\": 999999\n}"
+            },
+            "url": "{{baseUrl}}/api/listings"
+          }
+        },
+        {
+          "name": "GET Listings by Unknown Owner -> 404 Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/999999"
+          }
+        },
+        {
+          "name": "GET Verify Persisted Profile 1 (Post-Restart Check)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Profile survived restart', function () {",
+                  "  pm.expect(json.organizationName).to.eql('River Cleanup Collective');",
+                  "  pm.expect(json.email).to.eql('river-team@example.test');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/{{profile1Id}}"
+          }
+        },
+        {
+          "name": "GET Verify Persisted Shift 1 (Post-Restart Check)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Shift survived restart', function () {",
+                  "  pm.expect(json.title).to.eql('Riverside sorting shift');",
+                  "  pm.expect(json.ownerId).to.eql(Number(pm.collectionVariables.get('profile1Id')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/{{shift1Id}}"
+          }
+        }
+      ]
+    }
+  ]
+}
